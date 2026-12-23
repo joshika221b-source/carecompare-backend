@@ -1,0 +1,53 @@
+x-app: &app
+  build: .
+  ports:
+    - "${SERVER_PORT:-8080}:8080"
+x-common: &common
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+  JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+  MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-5MB}
+  LOGIN_LIMIT: ${LOGIN_LIMIT:-10}
+  REGISTER_LIMIT: ${REGISTER_LIMIT:-5}
+  EXTRACT_LIMIT: ${EXTRACT_LIMIT:-5}
+  PROFILE_LIMIT: ${PROFILE_LIMIT:-60}
+services:
+  backend:
+    <<: *app
+    profiles: [supabase]
+    environment:
+      <<: *common
+      SPRING_PROFILES_ACTIVE: production
+      DB_URL: ${DB_URL:-}
+      DB_USERNAME: ${DB_USERNAME:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      OCR_API_URL: ${OCR_API_URL:-}
+      OCR_API_KEY: ${OCR_API_KEY:-}
+  local:
+    <<: *app
+    profiles: [local]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *common
+      SPRING_PROFILES_ACTIVE: demo
+      DB_URL: jdbc:postgresql://postgres:5432/carecompare
+      DB_USERNAME: care
+      DB_PASSWORD: ${LOCAL_DB_PASSWORD:-}
+  postgres:
+    image: postgres:16-alpine
+    profiles: [local]
+    environment:
+      POSTGRES_USER: care
+      POSTGRES_DB: carecompare
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-}
+    volumes:
+      - local_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U care -d carecompare"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+volumes:
+  local_data:
